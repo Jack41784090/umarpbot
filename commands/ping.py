@@ -11,10 +11,6 @@ class General(commands.Cog):
     def __init__(self, bot):
         self.bot = bot
 
-    @commands.Cog.listener()
-    async def on_ready(self):
-        print(f'{self.__class__.__name__} cog has been loaded.')
-
     @app_commands.command(name='ping', description='Responds with the bot\'s latency.')
     async def ping(self, interaction: discord.Interaction):
         latency = round(self.bot.latency * 1000) 
