@@ -9,7 +9,24 @@ import config
 intents = discord.Intents.default()
 intents.message_content = True
 
-
+async def sync_commands(ctx: commands.Context | None = None):
+    """Sync slash commands to the test guild."""
+    print("Syncing commands...")
+    try:
+        assert config.TEST_GUILD_ID is not None, "TEST_GUILD_ID is not set in the environment variables."
+        guild = discord.Object(id=config.TEST_GUILD_ID)
+        bot.tree.copy_global_to(guild=guild)
+        await bot.tree.sync(guild=guild)
+        
+        if ctx:
+            await ctx.send(f"Commands synced to guild `{config.TEST_GUILD_ID}`.")
+        # else:
+        print(f"Commands synced to guild {config.TEST_GUILD_ID}.")
+    except Exception as e:
+        if ctx:
+            await ctx.send(f"Error syncing commands: {e}")
+        # else:
+        print(f"Error syncing commands: {e}")
 
 class UmaBot(commands.Bot):
     
@@ -18,6 +35,9 @@ class UmaBot(commands.Bot):
     def __init__(self, ext_dir: str, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.ext_dir = pathlib.Path(ext_dir)
+
+    async def on_ready(self):
+        print('We have logged in as {0.user}'.format(self))
 
     async def _load_extensions(self):
         print("Loading extensions...")
@@ -29,6 +49,7 @@ class UmaBot(commands.Bot):
                 print(f"Loaded {file}")
             except commands.ExtensionError as e:
                 print(f"Failed to load {file}: {e}")
+        await sync_commands()
 
     async def setup_hook(self):
         await self._load_extensions()
@@ -50,34 +71,15 @@ class UmaBot(commands.Bot):
                     print(f"Failed to reload {ext}: {e}")
             last = time()
             await asyncio.sleep(1)
-    
-    # async def setup_hook(self):
-    #     for filename in os.listdir('./commands'):
-    #         if filename.endswith('.py'):
-    #             try:
-    #                 await bot.load_extension(f'commands.{filename[:-3]}')
-    #                 print(f'Loaded extension: {filename}')
-    #             except Exception as e:
-    #                 print(f'Failed to load extension {filename}: {e}')
-    #     pass
 
-bot = UmaBot(intents=intents, command_prefix='$', ext_dir='./commands')
+bot = UmaBot(intents=intents, command_prefix=config.BOT_PREFIX, ext_dir='./commands')
 
+@bot.command()
+@commands.is_owner() # Restricts this command to the bot owner
+async def sync(ctx: commands.Context):
+    """Syncs slash commands to the test guild."""
+    await sync_commands(ctx)
 
-# for filename in os.listdir('./commands'):
-#     if filename.endswith('.py'):
-#         try:
-#             bot.load_extension(f'commands.{filename[:-3]}')
-#             print(f'Loaded extension: {filename}')
-#         except Exception as e:
-#             print(f'Failed to load extension {filename}: {e}')
-
-@bot.event
-async def on_ready():
-    print('We have logged in as {0.user}'.format(bot))
-
-        
 if __name__ == "__main__":
     assert config.DISCORD_TOKEN is not None, "DISCORD_TOKEN is not set in the environment variables."
-    # bot.load_extension('commands.ping.py')
     bot.run(config.DISCORD_TOKEN)
